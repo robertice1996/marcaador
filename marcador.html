@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MARCADOR</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    font-family: 'VT323', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px 20px;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px);
+    z-index: 100;
+  }
+
+  #matches {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: 1fr 90px 1fr;
+    align-items: center;
+    padding: 8px 0;
+    border-bottom: none;
+  }
+
+  .home {
+    text-align: right;
+    padding-right: 14px;
+    font-size: 1.3rem;
+    color: #ff8c00;
+    letter-spacing: 1px;
+    text-shadow: 0 0 6px rgba(255,140,0,0.25);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .away {
+    text-align: left;
+    padding-left: 14px;
+    font-size: 1.3rem;
+    color: #ff8c00;
+    letter-spacing: 1px;
+    text-shadow: 0 0 6px rgba(255,140,0,0.25);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .score {
+    text-align: center;
+    font-size: 1.8rem;
+    color: #ffaa00;
+    text-shadow: 0 0 10px rgba(255,170,0,0.5);
+    line-height: 1;
+  }
+
+  .score .min {
+    display: block;
+    font-size: 0.8rem;
+    color: #555;
+    margin-top: 1px;
+    letter-spacing: 1px;
+  }
+
+  .score .min.live {
+    color: #0c0;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .empty {
+    text-align: center;
+    color: #333;
+    font-size: 1.3rem;
+    padding: 60px 0;
+    letter-spacing: 3px;
+  }
+
+  @media (max-width: 480px) {
+    .home, .away { font-size: 1.05rem; }
+    .score { font-size: 1.4rem; }
+    .row { grid-template-columns: 1fr 70px 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div id="matches"><div class="empty">CARGANDO...</div></div>
+
+<script>
+const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard';
+const container = document.getElementById('matches');
+
+function getStatus(s) {
+  const state = s.type.state;
+  if (state === 'post') return { txt: 'FIN', live: false };
+  if (state === 'in')  return { txt: s.type.shortDetail || s.displayClock, live: true };
+  // pre
+  const d = new Date(s.type.detail === 'Postponed' ? 0 : 0);
+  if (s.type.description === 'Postponed') return { txt: 'APL', live: false };
+  return { txt: s.type.shortDetail || '--:--', live: false };
+}
+
+async function load() {
+  try {
+    const r = await fetch(API);
+    const d = await r.json();
+    const evts = d.events || [];
+
+    if (!evts.length) {
+      container.innerHTML = '<div class="empty">SIN PARTIDOS HOY</div>';
+      return;
+    }
+
+    let html = '';
+    for (const ev of evts) {
+      const c = ev.competitions[0];
+      const home = c.competitors.find(t => t.homeAway === 'home') || c.competitors[0];
+      const away = c.competitors.find(t => t.homeAway === 'away') || c.competitors[1];
+      const st = getStatus(c.status);
+      const hs = c.status.type.state === 'pre' ? '-' : home.score;
+      const as = c.status.type.state === 'pre' ? '-' : away.score;
+
+      html += `<div class="row">
+        <div class="home">${home.team.displayName.toUpperCase()}</div>
+        <div class="score">${hs} - ${as}<span class="min${st.live ? ' live' : ''}">${st.txt}</span></div>
+        <div class="away">${away.team.displayName.toUpperCase()}</div>
+      </div>`;
+    }
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = '<div class="empty">ERROR DE CONEXION</div>';
+  }
+}
+
+load();
+setInterval(load, 30000);
+</script>
+
+</body>
+</html>
